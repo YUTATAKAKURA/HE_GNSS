@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GNSS位置記録</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GNSS記録">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0b63c5">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--sub:#5d6b7a;--line:#d5dae1;--acc:#0b63c5;--accink:#fff;--warn:#b3261e;--chip:#e7eef8;--ok:#1a7f4b;--mid:#a86a00}
+@media (prefers-color-scheme:dark){:root{--bg:#12161b;--card:#1c232b;--ink:#e8edf2;--sub:#9aa7b4;--line:#33404d;--acc:#5aa2f0;--accink:#06121f;--warn:#ff8a80;--chip:#243446;--ok:#5fd39a;--mid:#f0b95a}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:760px;margin:0 auto;padding:12px 12px calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+button.big{width:100%;min-height:56px;font-size:18px}
+button.danger{color:var(--warn)}
+button.stop{background:var(--warn);border-color:var(--warn);color:#fff;font-weight:600}
+button:disabled{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 10px}
+.muted{color:var(--sub);font-size:13px}
+.chip{background:var(--chip);border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.chip.off{background:var(--warn);color:#fff}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+label.f{display:block;font-size:12px;color:var(--sub);min-width:0;margin:0 0 8px}
+label.f span{display:block;margin:0 0 3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acc{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.acc b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.acc.ok b{color:var(--ok)}.acc.mid b{color:var(--mid)}.acc.bad b{color:var(--warn)}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+dl.kv dt{color:var(--sub);font-size:13px;white-space:nowrap;align-self:center}
+dl.kv dd{margin:0;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:8px 0 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+canvas{width:100%;height:260px;display:block;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.rec{border-top:1px solid var(--line);padding:10px 0}
+.rec:first-of-type{border-top:0}
+.rec .t{display:flex;gap:8px;align-items:baseline}
+.rec .t b{font-size:16px;flex:1;min-width:0;overflow-wrap:anywhere}
+.rec .d{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rec .a{display:flex;gap:6px;margin-top:6px}
+.rec .a button{min-height:36px;padding:4px 12px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:56px;font-size:13px;color:var(--sub);padding:6px 2px}
+nav button[aria-selected=true]{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
+section[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:16px;width:min(92vw,420px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<header><h1>GNSS位置記録</h1><span class="chip" id="netChip">–</span><span class="chip" id="swChip" hidden>オフライン利用可</span></header>
+<main>
+
+<section id="tab-fix">
+  <div class="card">
+    <div class="acc" id="accBox"><b id="accVal">–</b><span><span id="accLbl">水平精度</span><br><span class="muted" id="gnssStatus">測位を開始していません</span></span></div>
+    <dl class="kv">
+      <dt>緯度</dt><dd id="vLat">–</dd>
+      <dt>経度</dt><dd id="vLon">–</dd>
+      <dt id="lX">X</dt><dd id="vX">–</dd>
+      <dt id="lY">Y</dt><dd id="vY">–</dd>
+      <dt>楕円体高</dt><dd id="vEll">–</dd>
+      <dt>ジオイド高</dt><dd id="vGeo">–</dd>
+      <dt>Z (標高)</dt><dd id="vAlt">–</dd>
+      <dt>測位時刻</dt><dd id="vTime">–</dd>
+    </dl>
+    <div class="row" style="margin-top:12px"><button id="btnGnss" class="pri">測位を開始</button></div>
+  </div>
+
+  <div class="card">
+    <h2>点を記録</h2>
+    <div class="grid2">
+      <label class="f"><span>点名</span><input id="pName" autocomplete="off"></label>
+      <label class="f"><span>メモ</span><input id="pMemo" autocomplete="off" placeholder="任意"></label>
+    </div>
+    <button id="btnRec" class="pri big" disabled>この位置を記録</button>
+    <div class="bar" id="avgBar" hidden><i></i></div>
+    <p class="muted" id="recHint" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h2>位置図 <span class="muted">(上が北・記録点と現在地)</span></h2>
+    <canvas id="plot"></canvas>
+  </div>
+</section>
+
+<section id="tab-pts" hidden>
+  <div class="card">
+    <h2>記録した点 <span class="chip" id="ptCount">0</span></h2>
+    <div class="row">
+      <button data-exp="csv">CSV出力</button><button data-exp="gpx">GPX出力</button><button data-exp="kml">KML出力</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">CSVは緯度経度と平面直角座標(X,Y)を含み、Excelでそのまま開けます。</p>
+  </div>
+  <div class="card" id="ptList"></div>
+</section>
+
+<section id="tab-trk" hidden>
+  <div class="card">
+    <h2>軌跡の記録</h2>
+    <div class="grid2">
+      <label class="f"><span>記録間隔(秒)</span><input id="tInt" type="number" inputmode="numeric" min="1"></label>
+      <label class="f"><span>最小移動距離(m)</span><input id="tDist" type="number" inputmode="decimal" min="0"></label>
+    </div>
+    <button id="btnTrk" class="pri big">軌跡の記録を開始</button>
+    <dl class="kv" style="margin-top:12px">
+      <dt>記録点数</dt><dd id="tN">–</dd>
+      <dt>距離</dt><dd id="tLen">–</dd>
+      <dt>経過時間</dt><dd id="tDur">–</dd>
+    </dl>
+    <p class="muted" style="margin:8px 0 0">記録中は画面を表示したままにしてください。画面を消す・他のアプリに切り替えると、iPhoneの仕様で測位が止まります。</p>
+  </div>
+  <div class="card" id="trkList"></div>
+</section>
+
+<section id="tab-set" hidden>
+  <div class="card">
+    <h2>設定</h2>
+    <label class="f"><span>平面直角座標系(JGD2011)</span><select id="sZone"></select></label>
+    <label class="f"><span>緯度経度の表示</span><select id="sFmt"><option value="dms">度分秒</option><option value="deg">十進度</option></select></label>
+    <div class="grid2">
+      <label class="f"><span>点記録の平均時間(秒)</span><input id="sAvg" type="number" inputmode="numeric" min="0"></label>
+      <label class="f"><span>精度の警告しきい値(m)</span><input id="sWarn" type="number" inputmode="decimal" min="1"></label>
+    </div>
+    <div class="grid2">
+      <label class="f"><span>ジオイド高 N (m)</span><input id="sGeoid" type="number" inputmode="decimal" step="0.001" placeholder="例 38.25"></label>
+      <label class="f"><span>端末が返す高さの種類</span><select id="sHsrc"><option value="msl">標高 (iPhone)</option><option value="ell">楕円体高</option></select></label>
+    </div>
+    <p class="muted" style="margin:-2px 0 10px">標高 = 楕円体高 − ジオイド高。現場のジオイド高は国土地理院の<a href="https://www.gsi.go.jp/buturisokuchi/grageo_reference.html">ジオイド高計算サービス</a>で調べて入力してください(現場ごとに1回で十分です)。記録済みの点は、記録した時点の設定値で保存されます。</p>
+    <label class="f"><span>測位中は画面を消さない</span><select id="sWake"><option value="1">する</option><option value="0">しない</option></select></label>
+  </div>
+  <div class="card">
+    <h2>バックアップ</h2>
+    <div class="row"><button id="btnBak">全データを書き出す</button><button id="btnRes">読み込む</button></div>
+    <input type="file" id="resFile" accept=".json,application/json" hidden>
+    <p class="muted" style="margin:8px 0 0">データはこのiPhoneの中だけに保存されます。機種変更やアプリ削除の前、また定期的に書き出してください。</p>
+    <p class="muted" id="persist" style="margin:6px 0 0"></p>
+  </div>
+  <div class="card">
+    <h2>このアプリについて</h2>
+    <p class="muted" style="margin:0">iPhone内蔵GNSSの単独測位です。精度は上空の開けた場所で数m程度、建物や樹木の近くではそれ以上ずれます。基準点測量や境界の確定には使えません。位置の目安・踏査・写真位置の記録などにご利用ください。高さは水平よりも誤差が大きくなります(目安として±5〜15m程度)。iPhoneのSafariが返す高さはApple内蔵のジオイドモデルで換算済みの標高(平均海面基準)のため、楕円体高は「標高＋設定したジオイド高」で求めています。Appleのモデルと国土地理院のジオイドモデルの差(数十cm程度)は含まれません。緯度経度はWGS84で、JGD2011との差はこの精度では無視できる範囲です。</p>
+    <p class="muted" style="margin:8px 0 0">v1.0</p>
+  </div>
+</section>
+</main>
+
+<nav role="tablist">
+  <button role="tab" data-tab="fix" aria-selected="true">測位</button>
+  <button role="tab" data-tab="pts" aria-selected="false">記録点</button>
+  <button role="tab" data-tab="trk" aria-selected="false">軌跡</button>
+  <button role="tab" data-tab="set" aria-selected="false">設定</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<dialog id="dlg"><form method="dialog">
+  <h2 style="font-size:16px;margin:0 0 10px" id="dlgT"></h2>
+  <div id="dlgB"></div>
+  <div class="row" style="margin-top:12px"><button value="cancel">キャンセル</button><button value="ok" class="pri" id="dlgOk">OK</button></div>
+</form></dialog>
+
+<script>
+'use strict';
+/*==CONV-BEGIN==*/
+// 平面直角座標系の原点 (緯度, 経度) [度]
+const ZONES={1:[33,129.5],2:[33,131],3:[36,132+10/60],4:[33,133.5],5:[36,134+20/60],6:[36,136],7:[36,137+10/60],8:[36,138.5],9:[36,139+50/60],10:[40,140+50/60],11:[44,140.25],12:[44,142.25],13:[44,144.25],14:[26,142],15:[26,127.5],16:[26,124],17:[26,131],18:[20,136],19:[26,154]};
+// 緯度経度 → 平面直角座標 (国土地理院・河瀬の式, GRS80)
+function toPlane(latDeg,lonDeg,zone){
+  const z=ZONES[zone];if(!z)return null;
+  const a=6378137,F=298.257222101,m0=0.9999,R=Math.PI/180;
+  const n=1/(2*F-1),n2=n*n,n3=n2*n,n4=n3*n,n5=n4*n;
+  const A=[1+n2/4+n4/64,-1.5*(n-n3/8-n5/64),15/16*(n2-n4/4),-35/48*(n3-5/16*n5),315/512*n4,-693/1280*n5];
+  const al=[0,n/2-2/3*n2+5/16*n3+41/180*n4-127/288*n5,13/48*n2-3/5*n3+557/1440*n4+281/630*n5,61/240*n3-103/140*n4+15061/26880*n5,49561/161280*n4-179/168*n5,34729/80640*n5];
+  const p=latDeg*R,l=lonDeg*R,p0=z[0]*R,l0=z[1]*R;
+  let S=A[0]*p0;for(let j=1;j<=5;j++)S+=A[j]*Math.sin(2*j*p0);
+  const k=m0*a/(1+n);S*=k;const Ab=k*A[0];
+  const lc=Math.cos(l-l0),ls=Math.sin(l-l0),c=2*Math.sqrt(n)/(1+n);
+  const t=Math.sinh(Math.atanh(Math.sin(p))-c*Math.atanh(c*Math.sin(p))),tb=Math.sqrt(1+t*t);
+  const xi=Math.atan2(t,lc),eta=Math.atanh(ls/tb);
+  let x=xi,y=eta;
+  for(let j=1;j<=5;j++){x+=al[j]*Math.sin(2*j*xi)*Math.cosh(2*j*eta);y+=al[j]*Math.cos(2*j*xi)*Math.sinh(2*j*eta);}
+  return {x:Ab*x-S,y:Ab*y};
+}
+function dist(la1,lo1,la2,lo2){
+  const R=Math.PI/180,dp=(la2-la1)*R,dl=(lo2-lo1)*R;
+  const h=Math.sin(dp/2)**2+Math.cos(la1*R)*Math.cos(la2*R)*Math.sin(dl/2)**2;
+  return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function dms(v,isLat){
+  const s=v<0?(isLat?'S':'W'):(isLat?'N':'E');v=Math.abs(v);
+  let d=Math.floor(v),m=Math.floor((v-d)*60),sec=((v-d)*60-m)*60;
+  sec=Math.round(sec*1000)/1000;if(sec>=60){sec-=60;m++}if(m>=60){m-=60;d++}
+  return s+' '+d+'°'+String(m).padStart(2,'0')+'′'+sec.toFixed(3).padStart(6,'0')+'″';
+}
+/*==CONV-END==*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KANSUJI=['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','ⅩⅠ','ⅩⅡ','ⅩⅢ','ⅩⅣ','ⅩⅤ','ⅩⅥ','ⅩⅦ','ⅩⅧ','ⅩⅨ'];
+const ZNAME={1:'長崎・鹿児島の一部',2:'福岡・佐賀・熊本・大分・宮崎・鹿児島',3:'山口・島根・広島',4:'香川・愛媛・徳島・高知',5:'兵庫・鳥取・岡山',6:'京都・大阪・福井・滋賀・三重・奈良・和歌山',7:'石川・富山・岐阜・愛知',8:'新潟・長野・山梨・静岡',9:'東京・福島・栃木・茨城・埼玉・千葉・群馬・神奈川',10:'青森・秋田・山形・岩手・宮城',11:'北海道(西部)',12:'北海道(中部)',13:'北海道(東部)',14:'小笠原',15:'沖縄本島周辺',16:'沖縄(先島)',17:'沖縄(大東)',18:'沖ノ鳥島',19:'南鳥島'};
+
+let S={points:[],tracks:[],seq:1,settings:{zone:8,fmt:'dms',avg:5,warn:10,wake:true,tInt:5,tDist:2,geoid:null,hsrc:'msl'}};
+let fix=null,watchId=null,rec=null,avg=null,wakeLock=null;
+
+/* ---------- 保存 (IndexedDB、使えなければlocalStorage) ---------- */
+let db=null;
+function openDb(){return new Promise(res=>{try{const r=indexedDB.open('gnss-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+function dbGet(k){return new Promise(res=>{try{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})}
+function saveNow(){
+  const data=JSON.stringify(S);
+  if(db){try{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(data,'state');tx.onerror=()=>toast('保存に失敗しました');return}catch(e){}}
+  try{localStorage.setItem('gnss-rec',data)}catch(e){toast('保存に失敗しました')}
+}
+let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
+async function load(){
+  db=await openDb();let raw=db?await dbGet('state'):null;
+  if(!raw){try{raw=localStorage.getItem('gnss-rec')}catch(e){}}
+  if(raw){try{const o=JSON.parse(raw);S=Object.assign(S,o);S.settings=Object.assign({zone:8,fmt:'dms',avg:5,warn:10,wake:true,tInt:5,tDist:2,geoid:null,hsrc:'msl'},o.settings||{})}catch(e){}}
+  // 記録中に閉じた軌跡は終了扱いにする
+  S.tracks.forEach(t=>{if(!t.end)t.end=t.pts.length?t.pts[t.pts.length-1][4]:t.start});
+}
+
+/* ---------- 表示ユーティリティ ---------- */
+let toastT=null;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+function ask(title,body,okLabel){return new Promise(res=>{const d=$('dlg');$('dlgT').textContent=title;$('dlgB').innerHTML=body||'';$('dlgOk').textContent=okLabel||'OK';
+  if(!d.showModal){res(window.confirm(title));return}
+  d.onclose=()=>res(d.returnValue==='ok');d.returnValue='cancel';d.showModal()})}
+const fLat=v=>S.settings.fmt==='dms'?dms(v,true):v.toFixed(8)+'°';
+const fLon=v=>S.settings.fmt==='dms'?dms(v,false):v.toFixed(8)+'°';
+const fTime=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
+const fStamp=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())};
+const fLen=m=>m>=1000?(m/1000).toFixed(2)+' km':m.toFixed(1)+' m';
+const fDur=ms=>{const s=Math.max(0,Math.round(ms/1000)),p=n=>String(n).padStart(2,'0');return Math.floor(s/3600)+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
+const trkLen=t=>{let L=0;for(let i=1;i<t.pts.length;i++)L+=dist(t.pts[i-1][0],t.pts[i-1][1],t.pts[i][0],t.pts[i][1]);return L};
+const xy=(la,lo)=>toPlane(la,lo,S.settings.zone);
+// 高さの換算: 標高H = 楕円体高h − ジオイド高N
+// hsrc='msl' … 端末の値は標高(iPhoneの標準)。楕円体高 = 端末の値 + N
+// hsrc='ell' … 端末の値は楕円体高。標高 = 端末の値 − N
+function heights(alt){
+  const N=S.settings.geoid;if(alt==null)return {h:null,H:null,N};
+  if(S.settings.hsrc==='ell')return {h:alt,H:N==null?null:alt-N,N};
+  return {h:N==null?null:alt+N,H:alt,N};
+}
+const fH=v=>v==null?'–':v.toFixed(2)+' m';
+
+/* ---------- 測位 ---------- */
+function startGnss(){
+  if(!('geolocation' in navigator)){$('gnssStatus').textContent='この端末・ブラウザでは位置情報を使えません';return}
+  if(watchId!=null)return;
+  $('gnssStatus').textContent='衛星を捕捉しています…';
+  watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  $('btnGnss').textContent='測位を停止';$('btnGnss').classList.remove('pri');
+  setWake();
+}
+function stopGnss(){
+  if(rec){toast('軌跡の記録中は停止できません');return}
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;fix=null;
+  $('btnGnss').textContent='測位を開始';$('btnGnss').classList.add('pri');
+  $('gnssStatus').textContent='測位を停止しました';releaseWake();renderFix();
+}
+function onErr(e){
+  const m={1:'位置情報の利用が許可されていません。iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」で、Safari(またはこのアプリ)を「使用中のみ許可」にし、「正確な位置情報」をオンにしてください。',2:'位置を取得できません。上空の開けた場所でお試しください。',3:'測位に時間がかかっています。上空の開けた場所でお待ちください。'}[e.code]||'測位エラー';
+  $('gnssStatus').textContent=m;
+  if(e.code===1){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;$('btnGnss').textContent='測位を開始';$('btnGnss').classList.add('pri')}
+}
+function onFix(p){
+  const c=p.coords;
+  fix={lat:c.latitude,lon:c.longitude,alt:c.altitude,acc:c.accuracy,altAcc:c.altitudeAccuracy,t:p.timestamp||Date.now()};
+  if(avg)avg.s.push(fix);
+  if(rec)trackFix();
+  renderFix();
+}
+function renderFix(){
+  const box=$('accBox');box.className='acc';
+  $('lX').textContent='X ('+S.settings.zone+'系)';$('lY').textContent='Y ('+S.settings.zone+'系)';
+  if(!fix){['vLat','vLon','vX','vY','vEll','vGeo','vAlt','vTime'].forEach(i=>$(i).textContent='–');$('accVal').textContent='–';$('btnRec').disabled=true;drawPlot();return}
+  const w=S.settings.warn;
+  $('accVal').textContent='±'+(fix.acc<100?fix.acc.toFixed(1):Math.round(fix.acc))+' m';
+  box.classList.add(fix.acc<=w?'ok':fix.acc<=w*3?'mid':'bad');
+  $('gnssStatus').textContent=fix.acc<=w?'測位中(良好)':fix.acc<=w*3?'測位中(精度やや低)':'測位中(精度低・空の開けた場所へ)';
+  $('vLat').textContent=fLat(fix.lat);$('vLon').textContent=fLon(fix.lon);
+  const q=xy(fix.lat,fix.lon);
+  $('vX').textContent=q?q.x.toFixed(2)+' m':'–';$('vY').textContent=q?q.y.toFixed(2)+' m':'–';
+  const hs=heights(fix.alt),va=fix.altAcc!=null?' (±'+fix.altAcc.toFixed(1)+')':'';
+  $('vEll').textContent=hs.h==null?(fix.alt==null?'–':'ジオイド高を設定'):fH(hs.h)+va;
+  $('vGeo').textContent=hs.N==null?'未設定':fH(hs.N);
+  $('vAlt').textContent=hs.H==null?(fix.alt==null?'–':'ジオイド高を設定'):fH(hs.H)+va;
+  $('vTime').textContent=fTime(fix.t);
+  if(!avg)$('btnRec').disabled=false;
+  if(rec)renderTrkStat();
+  drawPlot();
+}
+
+/* ---------- 画面を消さない ---------- */
+async function setWake(){
+  if(!S.settings.wake||watchId==null||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+}
+function releaseWake(){try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setWake();else saveNow()});
+window.addEventListener('pagehide',saveNow);
+
+/* ---------- 点の記録 ---------- */
+function nextName(){return 'P'+S.seq}
+function recordPoint(){
+  if(!fix||avg)return;
+  const sec=Math.max(0,+S.settings.avg||0);
+  const done=()=>{
+    const s=avg&&avg.s.length?avg.s:[fix];avg=null;
+    $('avgBar').hidden=true;$('btnRec').disabled=false;$('btnRec').textContent='この位置を記録';
+    const m=k=>{const v=s.map(o=>o[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+    const name=$('pName').value.trim()||nextName();
+    const hs=heights(m('alt'));
+    const pt={h:hs.h,H:hs.H,N:hs.N,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,memo:$('pMemo').value.trim(),lat:m('lat'),lon:m('lon'),alt:m('alt'),acc:m('acc'),altAcc:m('altAcc'),n:s.length,t:Date.now()};
+    S.points.push(pt);
+    if(name===nextName()||/^P\d+$/.test(name))S.seq=Math.max(S.seq,(parseInt(name.slice(1),10)||0))+1;
+    $('pName').value=bump(name);$('pMemo').value='';
+    saveNow();renderPts();drawPlot();
+    toast('「'+name+'」を記録しました (±'+pt.acc.toFixed(1)+' m)');
+    if(pt.acc>S.settings.warn)$('recHint').textContent='直前の点は精度が ±'+pt.acc.toFixed(1)+' m でした。必要なら空の開けた場所で取り直してください。';else $('recHint').textContent='';
+  };
+  if(sec<=0){done();return}
+  avg={s:[fix],t0:Date.now()};$('btnRec').disabled=true;$('avgBar').hidden=false;
+  const bar=$('avgBar').firstElementChild;
+  const tick=()=>{if(!avg)return;const r=(Date.now()-avg.t0)/(sec*1000);bar.style.width=Math.min(100,r*100)+'%';$('btnRec').textContent='観測中… 残り'+Math.max(0,Math.ceil(sec-(Date.now()-avg.t0)/1000))+'秒 ('+avg.s.length+'回)';if(r>=1)done();else setTimeout(tick,200)};
+  tick();
+}
+// 末尾の数字を+1 (T-1→T-2)。数字がなければ次の連番
+function bump(name){const m=name.match(/^(.*?)(\d+)$/);if(!m)return nextName();return m[1]+String(+m[2]+1).padStart(m[2].length,'0')}
+
+function renderPts(){
+  $('ptCount').textContent=S.points.length;
+  const el=$('ptList');
+  if(!S.points.length){el.innerHTML='<p class="muted" style="margin:0">まだ記録がありません。「測位」タブで点を記録してください。</p>';return}
+  el.innerHTML=S.points.slice().reverse().map(p=>{const q=xy(p.lat,p.lon);return '<div class="rec"><div class="t"><b>'+esc(p.name)+'</b><span class="chip">±'+p.acc.toFixed(1)+' m</span></div>'
+    +'<div class="d">'+esc(fLat(p.lat))+'　'+esc(fLon(p.lon))+'</div>'
+    +(q?'<div class="d">X '+q.x.toFixed(2)+'　Y '+q.y.toFixed(2)+(p.H!=null?'　Z '+p.H.toFixed(2):'')+'</div>'
+    +(p.h!=null?'<div class="d">楕円体高 '+p.h.toFixed(2)+'　ジオイド高 '+p.N.toFixed(2)+'</div>':''):'')
+    +'<div class="d">'+fTime(p.t)+(p.n>1?'　'+p.n+'回平均':'')+(p.memo?'　'+esc(p.memo):'')+'</div>'
+    +'<div class="a"><button data-edit="'+p.id+'">編集</button><button class="danger" data-del="'+p.id+'">削除</button></div></div>'}).join('')
+    +'<div class="rec"><button class="danger" id="delAll">すべての点を削除</button></div>';
+}
+$('ptList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='delAll'){if(await ask('すべての点を削除しますか？','<p class="muted" style="margin:0">'+S.points.length+'点を削除します。元に戻せません。先にCSVなどで出力しておくことをおすすめします。</p>','削除')){S.points=[];S.seq=1;$('pName').value=nextName();saveNow();renderPts();drawPlot()}return}
+  const id=b.dataset.del||b.dataset.edit,p=S.points.find(x=>x.id===id);if(!p)return;
+  if(b.dataset.del){if(await ask('「'+p.name+'」を削除しますか？','','削除')){S.points=S.points.filter(x=>x.id!==id);saveNow();renderPts();drawPlot()}}
+  else{const ok=await ask('点の編集','<label class="f"><span>点名</span><input id="eName" value="'+esc(p.name)+'"></label><label class="f"><span>メモ</span><input id="eMemo" value="'+esc(p.memo)+'"></label>','保存');
+    if(ok){p.name=$('eName').value.trim()||p.name;p.memo=$('eMemo').value.trim();saveNow();renderPts();drawPlot()}}
+});
+
+/* ---------- 軌跡 ---------- */
+function toggleTrack(){
+  if(rec){rec.end=Date.now();const n=rec.pts.length;if(!n)S.tracks=S.tracks.filter(t=>t!==rec);rec=null;saveNow();renderTrk();toast(n?'軌跡を保存しました':'記録点がなかったため保存しませんでした');return}
+  S.settings.tInt=Math.max(1,+$('tInt').value||5);S.settings.tDist=Math.max(0,+$('tDist').value||0);
+  rec={id:Date.now().toString(36),name:'軌跡 '+fTime(Date.now()).slice(5,16),start:Date.now(),end:null,pts:[]};
+  S.tracks.push(rec);startGnss();if(fix)trackFix();saveNow();renderTrk();
+}
+function trackFix(){
+  const a=rec.pts,l=a[a.length-1],s=S.settings;
+  if(fix.acc>Math.max(50,s.warn*5))return; // 極端に精度の悪い位置は捨てる
+  if(l){if(fix.t-l[4]<s.tInt*1000-200)return;if(dist(l[0],l[1],fix.lat,fix.lon)<s.tDist)return}
+  a.push([+fix.lat.toFixed(8),+fix.lon.toFixed(8),fix.alt==null?null:+fix.alt.toFixed(2),+fix.acc.toFixed(1),fix.t]);
+  save();
+}
+function renderTrkStat(){
+  $('tN').textContent=rec?rec.pts.length+' 点':'–';$('tLen').textContent=rec?fLen(trkLen(rec)):'–';$('tDur').textContent=rec?fDur(Date.now()-rec.start):'–';
+}
+setInterval(()=>{if(rec)renderTrkStat()},1000);
+function renderTrk(){
+  const b=$('btnTrk');b.textContent=rec?'記録を終了して保存':'軌跡の記録を開始';b.className=rec?'stop big':'pri big';
+  $('tInt').disabled=$('tDist').disabled=!!rec;renderTrkStat();
+  const list=S.tracks.filter(t=>t!==rec),el=$('trkList');
+  if(!list.length){el.innerHTML='<p class="muted" style="margin:0">保存した軌跡はありません。</p>';return}
+  el.innerHTML='<h2>保存した軌跡</h2>'+list.slice().reverse().map(t=>'<div class="rec"><div class="t"><b>'+esc(t.name)+'</b><span class="chip">'+fLen(trkLen(t))+'</span></div>'
+    +'<div class="d">'+fTime(t.start)+' 〜 '+fTime(t.end).slice(11)+'　'+t.pts.length+'点　'+fDur(t.end-t.start)+'</div>'
+    +'<div class="a"><button data-tg="'+t.id+'">GPX</button><button data-tc="'+t.id+'">CSV</button><button data-tk="'+t.id+'">KML</button><button data-tn="'+t.id+'">名前</button><button class="danger" data-td="'+t.id+'">削除</button></div></div>').join('');
+}
+$('trkList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.tg||d.tc||d.tk||d.tn||d.td,t=S.tracks.find(x=>x.id===id);if(!t)return;
+  const fn='track_'+fStamp(t.start);
+  if(d.tg)exportFile(fn+'.gpx',gpx([],[t]),'application/gpx+xml');
+  else if(d.tc)exportFile(fn+'.csv',trkCsv(t),'text/csv');
+  else if(d.tk)exportFile(fn+'.kml',kml([],[t]),'application/vnd.google-earth.kml+xml');
+  else if(d.tn){if(await ask('軌跡の名前','<input id="eName" value="'+esc(t.name)+'">','保存')){t.name=$('eName').value.trim()||t.name;saveNow();renderTrk()}}
+  else if(d.td){if(await ask('「'+t.name+'」を削除しますか？','<p class="muted" style="margin:0">元に戻せません。</p>','削除')){S.tracks=S.tracks.filter(x=>x!==t);saveNow();renderTrk();drawPlot()}}
+});
+
+/* ---------- 出力 ---------- */
+const csvq=v=>{v=v==null?'':String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function ptsCsv(){
+  const z=S.settings.zone,rows=[['点名','緯度','経度','X('+z+'系)','Y('+z+'系)','Z(標高)','楕円体高','ジオイド高','水平精度(m)','高さ精度(m)','平均回数','記録日時','メモ']];
+  S.points.forEach(p=>{const q=xy(p.lat,p.lon);rows.push([p.name,p.lat.toFixed(8),p.lon.toFixed(8),q?q.x.toFixed(3):'',q?q.y.toFixed(3):'',p.H==null?'':p.H.toFixed(2),p.h==null?'':p.h.toFixed(2),p.N==null?'':p.N.toFixed(2),p.acc.toFixed(1),p.altAcc==null?'':p.altAcc.toFixed(1),p.n,fTime(p.t),p.memo])});
+  return '﻿'+rows.map(r=>r.map(csvq).join(',')).join('\r\n')+'\r\n';
+}
+function trkCsv(t){
+  const z=S.settings.zone,rows=[['番号','緯度','経度','X('+z+'系)','Y('+z+'系)','Z(標高)','楕円体高','水平精度(m)','日時']];
+  t.pts.forEach((p,i)=>{const q=xy(p[0],p[1]);rows.push([i+1,p[0].toFixed(8),p[1].toFixed(8),q?q.x.toFixed(3):'',q?q.y.toFixed(3):'',...(h=>[h.H==null?'':h.H.toFixed(2),h.h==null?'':h.h.toFixed(2)])(heights(p[2])),p[3],fTime(p[4])])});
+  return '﻿'+rows.map(r=>r.map(csvq).join(',')).join('\r\n')+'\r\n';
+}
+function gpx(pts,trks){
+  let s='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GNSS位置記録" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  pts.forEach(p=>{s+='<wpt lat="'+p.lat.toFixed(8)+'" lon="'+p.lon.toFixed(8)+'">'+(p.H!=null?'<ele>'+p.H.toFixed(2)+'</ele>':'')+'<time>'+new Date(p.t).toISOString()+'</time><name>'+esc(p.name)+'</name>'+(p.memo?'<desc>'+esc(p.memo)+'</desc>':'')+'</wpt>\n'});
+  trks.forEach(t=>{s+='<trk><name>'+esc(t.name)+'</name><trkseg>\n';t.pts.forEach(p=>{s+='<trkpt lat="'+p[0].toFixed(8)+'" lon="'+p[1].toFixed(8)+'">'+(h=>h!=null?'<ele>'+h.toFixed(2)+'</ele>':'')(heights(p[2]).H)+'<time>'+new Date(p[4]).toISOString()+'</time></trkpt>\n'});s+='</trkseg></trk>\n'});
+  return s+'</gpx>\n';
+}
+function kml(pts,trks){
+  let s='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>GNSS位置記録</name>\n';
+  pts.forEach(p=>{s+='<Placemark><name>'+esc(p.name)+'</name><description>'+esc((p.memo?p.memo+' / ':'')+fTime(p.t)+' ±'+p.acc.toFixed(1)+'m')+'</description><Point><coordinates>'+p.lon.toFixed(8)+','+p.lat.toFixed(8)+(p.H!=null?','+p.H.toFixed(2):'')+'</coordinates></Point></Placemark>\n'});
+  trks.forEach(t=>{s+='<Placemark><name>'+esc(t.name)+'</name><LineString><tessellate>1</tessellate><coordinates>'+t.pts.map(p=>p[1].toFixed(8)+','+p[0].toFixed(8)).join(' ')+'</coordinates></LineString></Placemark>\n'});
+  return s+'</Document></kml>\n';
+}
+async function exportFile(name,text,mime){
+  const blob=new Blob([text],{type:mime});
+  try{const f=new File([blob],name,{type:mime});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+document.querySelectorAll('[data-exp]').forEach(b=>b.addEventListener('click',()=>{
+  if(!S.points.length){toast('出力する点がありません');return}
+  const fn='points_'+fStamp(Date.now()),k=b.dataset.exp;
+  if(k==='csv')exportFile(fn+'.csv',ptsCsv(),'text/csv');
+  else if(k==='gpx')exportFile(fn+'.gpx',gpx(S.points,[]),'application/gpx+xml');
+  else exportFile(fn+'.kml',kml(S.points,[]),'application/vnd.google-earth.kml+xml');
+}));
+$('btnBak').addEventListener('click',()=>exportFile('gnss_backup_'+fStamp(Date.now())+'.json',JSON.stringify(S),'application/json'));
+$('btnRes').addEventListener('click',()=>$('resFile').click());
+$('resFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const o=JSON.parse(await f.text());if(!Array.isArray(o.points)||!Array.isArray(o.tracks))throw 0;
+    if(!await ask('バックアップを読み込みますか？','<p class="muted" style="margin:0">点 '+o.points.length+'件・軌跡 '+o.tracks.length+'件を、いまのデータに追加します(同じものは重複しません)。</p>','読み込む'))return;
+    const ids=new Set(S.points.map(p=>p.id)),tids=new Set(S.tracks.map(t=>t.id));
+    o.points.forEach(p=>{if(!ids.has(p.id)&&isFinite(p.lat)&&isFinite(p.lon))S.points.push(p)});
+    o.tracks.forEach(t=>{if(!tids.has(t.id)&&Array.isArray(t.pts))S.tracks.push(t)});
+    S.points.sort((a,b)=>a.t-b.t);S.seq=Math.max(S.seq,o.seq||1);saveNow();renderAll();toast('読み込みました');
+  }catch(err){toast('このファイルは読み込めません')}
+});
+
+/* ---------- 位置図 ---------- */
+function drawPlot(){
+  const cv=$('plot');if(!cv.offsetParent)return;
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
+  const all=[];S.points.forEach(p=>all.push([p.lat,p.lon]));
+  const trks=S.tracks.slice(-3);trks.forEach(t=>t.pts.forEach(p=>all.push([p[0],p[1]])));
+  if(fix)all.push([fix.lat,fix.lon]);
+  g.font='12px -apple-system,sans-serif';g.textBaseline='middle';
+  if(!all.length){g.fillStyle=col('--sub');g.textAlign='center';g.fillText('測位を開始すると現在地が表示されます',W/2,H/2);return}
+  const la0=all.reduce((a,p)=>a+p[0],0)/all.length,lo0=all.reduce((a,p)=>a+p[1],0)/all.length;
+  const kx=111320*Math.cos(la0*Math.PI/180),ky=110574;
+  const P=p=>[(p[1]-lo0)*kx,(p[0]-la0)*ky];
+  let ext=5;all.forEach(p=>{const q=P(p);ext=Math.max(ext,Math.abs(q[0])*(H/W),Math.abs(q[1]))});
+  const sc=(H/2-26)/ext,X=p=>W/2+P(p)[0]*sc,Y=p=>H/2-P(p)[1]*sc;
+  // 軌跡
+  g.lineWidth=2;g.strokeStyle=col('--sub');g.lineJoin='round';
+  trks.forEach(t=>{if(t.pts.length<2)return;g.beginPath();t.pts.forEach((p,i)=>i?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.stroke()});
+  // 現在地と精度円
+  if(fix){const x=X([fix.lat,fix.lon]),y=Y([fix.lat,fix.lon]);g.beginPath();g.arc(x,y,Math.max(4,fix.acc*sc),0,7);g.globalAlpha=.15;g.fillStyle=col('--acc');g.fill();g.globalAlpha=1;
+    g.beginPath();g.arc(x,y,6,0,7);g.fillStyle=col('--acc');g.fill();g.lineWidth=2;g.strokeStyle=col('--card');g.stroke()}
+  // 記録点
+  g.textAlign='left';
+  S.points.forEach(p=>{const x=X([p.lat,p.lon]),y=Y([p.lat,p.lon]);g.beginPath();g.moveTo(x-5,y);g.lineTo(x+5,y);g.moveTo(x,y-5);g.lineTo(x,y+5);g.lineWidth=2;g.strokeStyle=col('--warn');g.stroke();
+    g.fillStyle=col('--ink');g.fillText(p.name,x+7,y-8)});
+  // 縮尺と方位
+  const target=W*0.3/sc,pw=Math.pow(10,Math.floor(Math.log10(target))),bar=[5,2,1].map(k=>k*pw).find(v=>v<=target)||pw;
+  g.strokeStyle=col('--ink');g.lineWidth=2;g.beginPath();g.moveTo(12,H-14);g.lineTo(12+bar*sc,H-14);g.moveTo(12,H-19);g.lineTo(12,H-9);g.moveTo(12+bar*sc,H-19);g.lineTo(12+bar*sc,H-9);g.stroke();
+  g.fillStyle=col('--ink');g.fillText(bar>=1000?bar/1000+' km':bar+' m',18+bar*sc,H-14);
+  g.textAlign='center';g.fillText('N',W-18,14);g.beginPath();g.moveTo(W-18,22);g.lineTo(W-23,36);g.lineTo(W-13,36);g.closePath();g.fill();
+}
+window.addEventListener('resize',drawPlot);
+
+/* ---------- タブ・設定 ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['fix','pts','trk','set'].forEach(t=>$('tab-'+t).hidden=t!==b.dataset.tab);
+  window.scrollTo(0,0);if(b.dataset.tab==='fix')drawPlot();
+}));
+$('btnGnss').addEventListener('click',()=>watchId==null?startGnss():stopGnss());
+$('btnRec').addEventListener('click',recordPoint);
+$('btnTrk').addEventListener('click',toggleTrack);
+function bindSet(id,key,parse){$(id).addEventListener('change',()=>{S.settings[key]=parse($(id).value);saveNow();renderAll();if(key==='wake'){releaseWake();setWake()}})}
+function renderAll(){
+  const s=S.settings;
+  $('sZone').value=s.zone;$('sFmt').value=s.fmt;$('sAvg').value=s.avg;$('sWarn').value=s.warn;$('sWake').value=s.wake?'1':'0';$('sGeoid').value=s.geoid==null?'':s.geoid;$('sHsrc').value=s.hsrc;
+  if(!rec){$('tInt').value=s.tInt;$('tDist').value=s.tDist}
+  renderFix();renderPts();renderTrk();
+}
+function net(){const c=$('netChip');c.textContent=navigator.onLine?'オンライン':'オフライン';c.classList.toggle('off',false)}
+window.addEventListener('online',net);window.addEventListener('offline',net);
+
+(async function init(){
+  $('sZone').innerHTML=Object.keys(ZONES).map(z=>'<option value="'+z+'">'+z+'系 ('+KANSUJI[z]+') '+ZNAME[z]+'</option>').join('');
+  await load();
+  bindSet('sZone','zone',v=>+v);bindSet('sFmt','fmt',v=>v);bindSet('sAvg','avg',v=>Math.max(0,Math.min(120,+v||0)));bindSet('sWarn','warn',v=>Math.max(1,+v||10));bindSet('sWake','wake',v=>v==='1');bindSet('sGeoid','geoid',v=>v===''||!isFinite(+v)?null:+v);bindSet('sHsrc','hsrc',v=>v);
+  $('pName').value=nextName();net();renderAll();
+  // 以前に許可済みなら自動で測位開始
+  try{const st=await navigator.permissions.query({name:'geolocation'});if(st.state==='granted')startGnss()}catch(e){}
+  try{if(navigator.storage&&navigator.storage.persist){const ok=await navigator.storage.persist();$('persist').textContent=ok?'このアプリのデータは、iPhoneの空き容量が減っても自動削除されない設定になっています。':''}}catch(e){}
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+    try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;$('swChip').hidden=false}catch(e){}
+  }
+})();
+</script>
+</body></html>
